@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binder Planner</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151b23; --panel2:#1b232d; --pocket:#0a0e13;
+  --line:#28323f; --line2:#3a4756;
+  --text:#e6edf3; --dim:#8b98a8; --dim2:#5f6c7b;
+  --accent:#ffcb05; --accent2:#4a7dff;
+  --owned:#2ea043; --want:#d2a021;
+  --radius:10px;
+  --pocket-gap:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--text);
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; overflow:hidden;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- shell ---------- */
+#app{display:flex;flex-direction:column;height:100%}
+header{
+  display:flex;align-items:center;gap:14px;padding:9px 14px;
+  background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto;
+}
+.brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.pokeball{width:20px;height:20px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(180deg,#ee1c25 0 47%,#1a1a1a 47% 53%,#f4f4f4 53% 100%);
+  box-shadow:inset 0 0 0 1.5px #1a1a1a; position:relative}
+.pokeball::after{content:"";position:absolute;inset:0;margin:auto;width:7px;height:7px;
+  border-radius:50%;background:#f4f4f4;box-shadow:0 0 0 1.5px #1a1a1a}
+#binderName{
+  background:transparent;border:1px solid transparent;border-radius:6px;
+  padding:4px 7px;font-size:15px;font-weight:650;min-width:120px;max-width:260px;
+}
+#binderName:hover{border-color:var(--line)}
+#binderName:focus{outline:none;border-color:var(--accent2);background:var(--bg)}
+
+.stats{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;line-height:1.15}
+.stat b{font-size:14px;font-variant-numeric:tabular-nums}
+.stat span{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px}
+.bar{width:120px;height:6px;border-radius:3px;background:var(--pocket);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .o{background:var(--owned)} .bar .w{background:var(--want)}
+
+.tools{display:flex;gap:5px;flex:0 0 auto}
+.btn{
+  padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);
+  font-size:12.5px;color:var(--text);white-space:nowrap;transition:.12s;
+}
+.btn:hover{border-color:var(--line2);background:#232d3a}
+.btn.pri{background:var(--accent);color:#1a1400;border-color:var(--accent);font-weight:650}
+.btn.pri:hover{background:#ffd633}
+.btn.sm{padding:3px 8px;font-size:11.5px}
+.btn.on{border-color:var(--accent2);color:#cfdcff;background:#1a2340}
+
+/* ---------- main ---------- */
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;min-width:0;display:flex;flex-direction:column;background:
+  radial-gradient(1200px 700px at 50% -10%, #182130 0%, var(--bg) 62%)}
+.stagebar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);flex:0 0 auto;flex-wrap:wrap}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{padding:4px 11px;font-size:12.5px;color:var(--dim)}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.pagenav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.pagenav .lbl{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:96px;text-align:center}
+
+#board{flex:1;overflow:auto;padding:22px;display:flex;justify-content:center;align-items:flex-start}
+.spread{display:flex;gap:0;align-items:flex-start}
+
+/* ---------- binder page ---------- */
+.page{
+  background:linear-gradient(160deg,#1d2531,#151c25);
+  border:1px solid var(--line);border-radius:12px;padding:12px;
+  box-shadow:0 18px 44px rgba(0,0,0,.5);
+  width:min(430px,44vw);flex:0 0 auto;
+}
+.spread .page.left{border-top-right-radius:3px;border-bottom-right-radius:3px}
+.spread .page.right{border-top-left-radius:3px;border-bottom-left-radius:3px}
+.single .page{width:min(560px,86vw)}
+.pagehead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.swatch{width:11px;height:11px;border-radius:3px;flex:0 0 auto;border:1px solid rgba(255,255,255,.18);cursor:pointer}
+.ptitle{
+  flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:5px;
+  padding:2px 5px;font-size:13px;font-weight:600;text-overflow:ellipsis;
+}
+.ptitle:hover{border-color:var(--line)}
+.ptitle:focus{outline:none;border-color:var(--accent2);background:var(--bg)}
+.pnum{font-size:11px;color:var(--dim2);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.pbar{height:3px;border-radius:2px;background:var(--pocket);display:flex;margin-bottom:10px;overflow:hidden}
+.pbar i{height:100%}
+.pbar .o{background:var(--owned)} .pbar .w{background:var(--want)}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--pocket-gap)}
+.slot{
+  position:relative;aspect-ratio:63/88;border-radius:7px;background:var(--pocket);
+  border:1px dashed var(--line);overflow:hidden;transition:.12s;cursor:pointer;
+}
+.slot:hover{border-color:var(--line2)}
+.slot.filled{border-style:solid;border-color:transparent;background:#05080c}
+.slot.active{box-shadow:0 0 0 2px var(--accent2);border-color:transparent}
+.slot.dragover{box-shadow:0 0 0 2px var(--accent);border-color:transparent}
+.slot.dragging{opacity:.35}
+body.moving .slot{box-shadow:0 0 0 1px var(--accent2) inset}
+body.moving .slot:hover{box-shadow:0 0 0 2px var(--accent)}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot .idx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:20px;color:#1f2833;font-weight:700;pointer-events:none}
+.slot .noimg{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+  padding:6px;text-align:center;gap:2px;background:#121820}
+.slot .noimg b{font-size:11px;line-height:1.2}
+.slot .noimg span{font-size:9px;color:var(--dim)}
+.slot .cap{
+  position:absolute;left:0;right:0;bottom:0;padding:12px 5px 4px;
+  background:linear-gradient(transparent,rgba(0,0,0,.92));
+  font-size:9.5px;line-height:1.25;opacity:0;transition:.12s;pointer-events:none;
+}
+.slot:hover .cap{opacity:1}
+.slot .cap b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot .cap span{color:#b8c4d2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.dot{
+  position:absolute;top:5px;right:5px;width:19px;height:19px;border-radius:50%;
+  border:1.5px solid rgba(0,0,0,.55);z-index:2;transition:.12s;
+  display:flex;align-items:center;justify-content:center;font-size:11px;color:#04140a;font-weight:900;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+}
+.dot.want{background:var(--want)} .dot.owned{background:var(--owned)}
+.dot:hover{transform:scale(1.2)}
+.xbtn{
+  position:absolute;top:5px;left:5px;width:19px;height:19px;border-radius:50%;z-index:2;
+  background:rgba(10,14,19,.85);color:#ff8a8a;font-size:13px;line-height:17px;text-align:center;
+  opacity:0;transition:.12s;
+}
+.slot:hover .xbtn{opacity:1}
+.xbtn:hover{background:#5c1e1e;color:#fff}
+
+.rings{display:flex;flex-direction:column;justify-content:space-around;padding:44px 0;gap:8px;flex:0 0 auto;width:20px}
+.rings i{width:9px;height:9px;border-radius:50%;background:#0a0e13;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,255,255,.05);margin:0 auto}
+
+/* overview */
+.overview{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;width:100%;max-width:1200px}
+.mini{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px;cursor:pointer;transition:.12s}
+.mini:hover{border-color:var(--line2);transform:translateY(-2px)}
+.mini.dragover{border-color:var(--accent)}
+.mini .mh{display:flex;align-items:center;gap:5px;margin-bottom:6px;font-size:11px}
+.mini .mh b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mini .mh .pnum{margin-left:auto}
+.mini .grid{gap:3px}
+.mini .slot{border-radius:3px;border-width:1px}
+.mini .slot .idx,.mini .cap,.mini .xbtn{display:none}
+.mini .dot{width:8px;height:8px;top:2px;right:2px;border-width:1px;font-size:0}
+
+/* ---------- sidebar ---------- */
+#side{
+  width:390px;flex:0 0 auto;background:var(--panel);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0;
+}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex:0 0 auto}
+.tabs button{flex:1;padding:9px 4px;font-size:12.5px;color:var(--dim);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.pane{flex:1;overflow:auto;padding:12px;display:none;min-height:0}
+.pane.on{display:block}
+
+.srow{display:flex;gap:6px;margin-bottom:8px}
+.srow select{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 7px;font-size:12.5px;flex:0 0 auto}
+.srow input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:13px}
+.srow input:focus{outline:none;border-color:var(--accent2)}
+.srow select:focus{outline:none;border-color:var(--accent2)}
+
+.filthead{display:flex;align-items:center;gap:6px;width:100%;padding:5px 2px;margin-bottom:6px;
+  font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim2);font-weight:700}
+.filthead:hover{color:var(--text)}
+.filthead .caret{display:inline-block;transition:.15s;font-size:9px}
+.filthead.open .caret{transform:rotate(90deg)}
+.filthead b{color:var(--accent);font-weight:700;letter-spacing:0;text-transform:none}
+.filters{display:none;padding:9px 10px;margin-bottom:10px;border:1px solid var(--line);
+  border-radius:8px;background:var(--panel2)}
+.filters.open{display:block}
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.frow>label{flex:0 0 52px;font-size:11px;color:var(--dim);text-align:right}
+.frow input,.frow select{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);
+  border-radius:6px;padding:5px 7px;font-size:12.5px}
+.frow input:focus,.frow select:focus{outline:none;border-color:var(--accent2)}
+.frow .tog{flex:1;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);text-align:left}
+.frow .tog input{flex:0 0 auto;width:13px;height:13px;accent-color:var(--accent2)}
+
+.browse{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ext{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel2);font-size:11.5px;color:var(--dim);text-decoration:none}
+.ext:hover{border-color:var(--accent2);color:#cfdcff}
+.ext::after{content:"↗";font-size:9px;opacity:.6}
+
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:20px;
+  background:var(--panel2);border:1px solid var(--line);font-size:11.5px;color:var(--dim);
+}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.chip.art{border-color:#3a3050;background:#221c30;color:#c9b8ee}
+.chip .x{color:var(--dim2);font-size:12px;padding:0 1px}
+.chip .x:hover{color:#ff8a8a}
+.chip.add{border-style:dashed;color:var(--dim2)}
+
+.hint{font-size:11.5px;color:var(--dim2);margin-bottom:9px;line-height:1.5}
+.sechead{display:flex;align-items:center;gap:8px;margin:14px 0 7px;font-size:10.5px;
+  text-transform:uppercase;letter-spacing:.8px;color:var(--dim2);font-weight:700}
+.sechead::after{content:"";flex:1;height:1px;background:var(--line)}
+.sechead:first-child{margin-top:0}
+
+.results{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.res{position:relative;border-radius:6px;overflow:hidden;background:var(--pocket);
+  border:1px solid var(--line);cursor:grab;transition:.12s}
+.res:hover{border-color:var(--accent);transform:translateY(-2px)}
+.res:active{cursor:grabbing}
+.res .thumb{aspect-ratio:63/88;background:var(--pocket)}
+.res .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.res .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  font-size:9px;color:var(--dim2);text-align:center;padding:4px}
+.res .meta{padding:4px 5px;font-size:9.5px;line-height:1.3;background:var(--panel2)}
+.res .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.res .meta span{display:block;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res .meta span.r{color:var(--dim2);font-size:8.5px}
+.res.inbinder::after{content:"✓";position:absolute;top:3px;right:3px;width:15px;height:15px;
+  border-radius:50%;background:var(--owned);color:#04140a;font-size:10px;font-weight:900;
+  display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(0,0,0,.5)}
+
+.status{font-size:12px;color:var(--dim);padding:10px 2px;text-align:center}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line2);
+  border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* tray + lists */
+.tray{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;min-height:56px;
+  border:1px dashed var(--line);border-radius:8px;padding:6px}
+.tray.dragover{border-color:var(--accent);background:#1a1f18}
+.tray .empty{grid-column:1/-1;text-align:center;font-size:11px;color:var(--dim2);padding:14px 0}
+
+.list{display:flex;flex-direction:column;gap:5px}
+.li{display:flex;align-items:center;gap:8px;padding:6px;border:1px solid var(--line);
+  border-radius:7px;background:var(--panel2);font-size:12px}
+.li img{width:26px;height:36px;object-fit:cover;border-radius:3px;flex:0 0 auto;background:var(--pocket)}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .t span{display:block;font-size:10.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .loc{font-size:10px;color:var(--dim2);flex:0 0 auto;font-variant-numeric:tabular-nums}
+
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv b{font-variant-numeric:tabular-nums;flex:0 0 auto}
+
+/* ---------- modal ---------- */
+.veil{position:fixed;inset:0;background:rgba(4,7,11,.78);display:none;align-items:center;
+  justify-content:center;z-index:50;padding:20px;backdrop-filter:blur(3px)}
+.veil.on{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:14px;
+  max-width:760px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modal .mhead{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.modal .mhead h2{font-size:15px;font-weight:650;flex:1}
+.modal .mbody{padding:16px}
+.detail{display:flex;gap:18px}
+.detail .art{width:230px;flex:0 0 auto}
+.detail .art img{width:100%;border-radius:9px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.detail .info{flex:1;min-width:0}
+.detail h3{font-size:19px;margin-bottom:3px}
+.detail .sub{color:var(--dim);font-size:12.5px;margin-bottom:14px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim2);margin-bottom:4px;font-weight:700}
+.field input,.field textarea,.field select{width:100%;background:var(--bg);border:1px solid var(--line);
+  border-radius:7px;padding:7px 9px;font-size:13px;resize:vertical}
+.field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--accent2)}
+.pillrow{display:flex;gap:6px}
+.pill{flex:1;padding:7px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;
+  text-align:center;background:var(--panel2);color:var(--dim)}
+.pill.on.want{background:#3a2f0d;border-color:var(--want);color:#ffdf94}
+.pill.on.owned{background:#0f3019;border-color:var(--owned);color:#8ff0ac}
+.price{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:2px}
+.price b{color:var(--text);font-variant-numeric:tabular-nums}
+textarea.dump{width:100%;height:300px;background:var(--bg);border:1px solid var(--line);
+  border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+
+@media (max-width:1080px){
+  #side{width:330px}
+  .page{width:min(360px,46vw)}
+}
+@media (max-width:820px){
+  main{flex-direction:column}
+  #side{width:100%;border-left:none;border-top:1px solid var(--line);max-height:46%}
+  .spread{flex-direction:column;align-items:center}
+  .rings{display:none}
+  .page{width:min(430px,92vw)}
+}
+@media print{
+  header,#side,.stagebar,.tools,.veil{display:none!important}
+  body,#board{overflow:visible;background:#fff;color:#000}
+  .page{break-inside:avoid;box-shadow:none;background:#fff;border-color:#bbb}
+  .ptitle,.pnum{color:#000}
+  .spread{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><div class="pokeball"></div><input id="binderName" value="My Binder"></div>
+    <div class="stats">
+      <div class="stat"><b id="stFilled">0/81</b><span>planned</span></div>
+      <div class="stat"><b id="stOwned">0</b><span>owned</span></div>
+      <div class="stat"><b id="stWant">0</b><span>hunting</span></div>
+      <div class="bar"><i class="o" id="barO"></i><i class="w" id="barW"></i></div>
+      <div class="stat"><b id="stPct">0%</b><span>complete</span></div>
+    </div>
+    <div class="tools">
+      <button class="btn" id="bAddPage">+ Page</button>
+      <button class="btn" id="bExport">Export</button>
+      <button class="btn" id="bImport">Import</button>
+      <button class="btn" id="bPrint">Print</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="stage">
+      <div class="stagebar">
+        <div class="seg" id="viewSeg">
+          <button data-v="spread" class="on">Spread</button>
+          <button data-v="single">Single</button>
+          <button data-v="overview">All pages</button>
+        </div>
+        <button class="btn sm" id="bFill" title="Fill this page's empty pockets from the current search results">Auto-fill page</button>
+        <button class="btn sm" id="bClearPage">Clear page</button>
+        <button class="btn sm" id="bDelPage">Delete page</button>
+        <div class="pagenav">
+          <button class="btn sm" id="bPrev">←</button>
+          <span class="lbl" id="pageLbl">Pages 1–2 of 9</span>
+          <button class="btn sm" id="bNext">→</button>
+        </div>
+      </div>
+      <div id="board"></div>
+    </section>
+
+    <aside id="side">
+      <div class="tabs" id="tabs">
+        <button data-t="search" class="on">Search</button>
+        <button data-t="lists">Lists</button>
+        <button data-t="stats">Stats</button>
+      </div>
+
+      <div class="pane on" data-p="search">
+        <div class="srow">
+          <select id="mode">
+            <option value="any">Anything</option>
+            <option value="name">Pokémon</option>
+            <option value="illustrator">Artist</option>
+            <option value="set">Set</option>
+            <option value="id">Card ID</option>
+          </select>
+          <input id="q" placeholder="Charizard, Arita, Base Set…" list="dl" autocomplete="off">
+          <datalist id="dl"></datalist>
+        </div>
+
+        <button class="filthead" id="filtToggle"><span class="caret">▸</span> Filters <b id="filtCount"></b></button>
+        <div class="filters" id="filters">
+          <div class="frow"><label>Artist</label><input id="fArtist" list="dlArtist" placeholder="any" autocomplete="off"><datalist id="dlArtist"></datalist></div>
+          <div class="frow"><label>Set</label><input id="fSet" list="dlSet" placeholder="any" autocomplete="off"><datalist id="dlSet"></datalist></div>
+          <div class="frow"><label>Rarity</label><select id="fRarity"><option value="">any</option></select></div>
+          <div class="frow"><label>Pocket</label><label class="tog"><input type="checkbox" id="inclPocket"> include TCG Pocket (phone-app cards)</label></div>
+          <div class="frow"><label>Indexes</label><label class="tog"><input type="checkbox" id="allSources"> search every index (slower, widest coverage)</label></div>
+          <div style="text-align:right"><button class="btn sm" id="bClearFilt">Clear filters</button></div>
+        </div>
+
+        <div class="chips" id="chips"></div>
+        <div class="hint" id="hint">Click a pocket to select it, then click a card to place it. Or drag a card straight onto a pocket.</div>
+        <div id="browseRow"></div>
+        <div class="results" id="results"></div>
+        <div class="status" id="status"></div>
+        <div style="text-align:center;margin-top:10px">
+          <button class="btn sm" id="bMore" style="display:none">Load more</button>
+        </div>
+      </div>
+
+      <div class="pane" data-p="lists">
+        <div class="sechead">Staging tray <button class="btn sm" id="bTrayClear" style="margin-left:auto;text-transform:none;letter-spacing:0">Clear</button></div>
+        <div class="hint">Park cards here while you decide where they go. Drag in or out of pockets.</div>
+        <div class="tray" id="tray"></div>
+        <div class="sechead">Still hunting <button class="btn sm" id="bCopyWants" style="margin-left:auto;text-transform:none;letter-spacing:0">Copy list</button></div>
+        <div class="list" id="wantList"></div>
+        <div class="sechead">Owned</div>
+        <div class="list" id="ownList"></div>
+      </div>
+
+      <div class="pane" data-p="stats">
+        <div class="sechead">Binder</div>
+        <div id="statBinder"></div>
+        <div class="sechead">By artist</div>
+        <div id="statArtist"></div>
+        <div class="sechead">By set</div>
+        <div id="statSet"></div>
+        <div class="sechead">Card indexes</div>
+        <div id="statSources"></div>
+        <div class="hint" style="margin-top:8px">Sets, rarities and artists are merged from every index and refresh once a day, so new releases show up on their own.</div>
+        <div style="margin-top:6px"><button class="btn sm" id="bSync">Refresh card data</button></div>
+        <div class="sechead">Danger zone</div>
+        <div style="margin-top:8px"><button class="btn" id="bReset">Reset entire binder</button></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+<input type="file" id="file" accept=".json,application/json" style="display:none">
+
+<script>
+"use strict";
+const KEY="pkmn-binder-v2";
+const SLOTS=9;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const PAGE_COLORS=["#4a7dff","#ff5f5f","#2ea043","#ffcb05","#b06cff","#12b5c9","#ff8a3d","#f062a8","#8b98a8"];
+
+/* ---------------- state ---------------- */
+let S=null;
+function blank(){
+  return {
+    v:2, name:"My Binder", cursor:0, view:"spread",
+    pages:Array.from({length:9},(_,i)=>newPage(i)),
+    tray:[], favs:[], artists:[]
+  };
+}
+function newPage(i){
+  return {id:uid(), title:"Page "+(i+1), color:PAGE_COLORS[i%PAGE_COLORS.length], slots:Array(SLOTS).fill(null)};
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){ const d=JSON.parse(raw); if(d&&Array.isArray(d.pages)&&d.pages.length){ S=d; normalize(); return; } }
+  }catch(e){ console.warn("load failed",e); }
+  S=blank();
+}
+/* older binders stored only a tcgdex image base; give them thumb/full + a source */
+function upgradeCard(c){
+  if(!c) return c;
+  if(!c.src) c.src="tcgdex";
+  if(!c.thumb&&c.image) c.thumb=c.image+"/low.webp";
+  if(!c.full &&c.image) c.full =c.image+"/high.webp";
+  return c;
+}
+function normalize(){
+  S.tray=(S.tray||[]).map(upgradeCard); S.favs=S.favs||[]; S.artists=S.artists||[];
+  S.view=S.view||"spread"; S.cursor=S.cursor||0;
+  S.pages.forEach((p,i)=>{
+    p.id=p.id||uid(); p.title=p.title||("Page "+(i+1));
+    p.color=p.color||PAGE_COLORS[i%PAGE_COLORS.length];
+    p.slots=(p.slots||[]).slice(0,SLOTS).map(upgradeCard);
+    while(p.slots.length<SLOTS) p.slots.push(null);
+  });
+}
+let saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{
+  try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ console.warn("save failed",e); }
+},250); }
+
+/* ================= data sources =================
+   Two live indexes, both CORS-open, so everything below refreshes itself:
+     tcgdex  - complete, fast, has illustrators + Cardmarket/TCGplayer prices
+     ptcg    - pokemontcg.io; flaky (~45% 500s, hence the retries) but carries
+               rarities tcgdex does not, e.g. MEGA_ATTACK_RARE
+   pkmncards has no CORS headers on its pages and no card data in its REST API,
+   so it is reachable only as an outbound link, never as a fetchable index.     */
+const SRC={
+  tcgdex:{label:"TCGdex",       base:"https://api.tcgdex.net/v2/en", retry:1},
+  ptcg:  {label:"pokemontcg.io",base:"https://api.pokemontcg.io/v2", retry:6}
+};
+const memo=new Map();
+function grab(url,retry){
+  if(memo.has(url)) return memo.get(url);
+  const p=(async()=>{
+    let last;
+    for(let i=0;i<(retry||1);i++){
+      try{
+        const r=await fetch(url);
+        if(!r.ok) throw new Error("HTTP "+r.status);
+        return await r.json();
+      }catch(e){ last=e; if(i+1<(retry||1)) await new Promise(z=>setTimeout(z,150*(i+1))); }
+    }
+    throw last;
+  })().catch(e=>{ memo.delete(url); throw e; });
+  memo.set(url,p); return p;
+}
+const dex =p=>grab(SRC.tcgdex.base+p,SRC.tcgdex.retry);
+const ptcg=p=>grab(SRC.ptcg.base+p,SRC.ptcg.retry);
+const api =dex;                                  // tcgdex stays the default index
+
+/* card ids are "<setId>-<number>" in both indexes; the set ids differ between them */
+function splitId(id){
+  const i=String(id).lastIndexOf("-");
+  return i<0?{setId:String(id),num:""}:{setId:String(id).slice(0,i),num:String(id).slice(i+1)};
+}
+/* one shape for the whole app, whichever index a card came from */
+function fromDex(c){
+  const s=splitId(c.id);
+  return {src:"tcgdex", id:c.id, name:c.name, localId:c.localId||s.num,
+    setId:c.setId||s.setId, setName:c.setName||VOCAB.dexSets[s.setId]||"",
+    artist:c.artist||"", rarity:c.rarity||"", image:c.image||null,
+    thumb:c.image?c.image+"/low.webp":null, full:c.image?c.image+"/high.webp":null,
+    price:c.price||null, _full:!!c._full};
+}
+function fromPtcg(c){
+  return {src:"ptcg", id:c.id, name:c.name, localId:String(c.number||""),
+    setId:(c.set&&c.set.id)||"", setName:(c.set&&c.set.name)||"",
+    artist:c.artist||"", rarity:c.rarity?prettyRarity(c.rarity):"", image:null,
+    thumb:(c.images&&c.images.small)||null, full:(c.images&&c.images.large)||null,
+    price:null, _full:true};
+}
+/* same physical card from two indexes: match on name + set + number, not id */
+const dkey=c=>[noAccent(c.name).replace(/[^a-z0-9]/g,""),
+               noAccent(c.setName).replace(/[^a-z0-9]/g,""),
+               String(c.localId||"").replace(/^0+/,"").toLowerCase()].join("|");
+
+/* --- outbound links --- */
+const slug=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+  .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+const noAccent=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const LINKS={
+  tcgplayer:c=>c.price&&c.price.tcgpId
+    ? "https://www.tcgplayer.com/product/"+c.price.tcgpId
+    : "https://www.tcgplayer.com/search/pokemon/product?q="+encodeURIComponent(c.name+" "+(c.setName||"")),
+  cardmarket:c=>"https://www.cardmarket.com/en/Pokemon/Products/Singles?searchString="+encodeURIComponent(c.name),
+  pkmncards:c=>"https://pkmncards.com/?s="+encodeURIComponent([c.name,c.setName,c.localId].filter(Boolean).join(" "))
+};
+
+/* ================= merged vocabulary =================
+   Rarities, sets and artists are the union of every index, pulled live and kept
+   in localStorage for a day. Nothing here is hardcoded, so new sets, new cards
+   and new rarities appear on the next refresh without touching this file.
+   Each rarity remembers how each index spells it ("Illustration rare" on tcgdex,
+   "Illustration Rare" on ptcg), so picking one queries every index correctly.  */
+const VOCAB_KEY="pkmn-vocab-v1", VOCAB_TTL=24*3600*1000;
+const POCKET_FALLBACK=["A1","A1a","A2","A2a","A2b","A3","A3a","A3b","A4","A4a","B1","B1a","B2","B2a","P-A"];
+let VOCAB={rarities:[],sets:[],artists:[],dexSets:{},pocket:POCKET_FALLBACK.slice(),
+           syncedAt:0,report:{}};
+let pocketSets=new Set(POCKET_FALLBACK);
+
+const prettyRarity=s=>String(s).indexOf("_")<0 ? String(s)
+  : String(s).toLowerCase().split("_").filter(Boolean)
+      .map(w=>w[0].toUpperCase()+w.slice(1)).join(" ");
+const vkey=s=>noAccent(prettyRarity(s)).replace(/[^a-z0-9]+/g," ").trim();
+
+function applyVocab(v){
+  VOCAB=v;
+  pocketSets=new Set((v.pocket&&v.pocket.length?v.pocket:POCKET_FALLBACK));
+}
+async function loadVocab(force){
+  if(!force){
+    try{
+      const v=JSON.parse(localStorage.getItem(VOCAB_KEY)||"null");
+      if(v&&v.syncedAt&&Date.now()-v.syncedAt<VOCAB_TTL){ applyVocab(v); return VOCAB; }
+      if(v&&v.syncedAt) applyVocab(v);          // stale: use it now, refresh below
+    }catch(e){}
+  }
+  const fail={};
+  const tryIt=(k,p)=>p.catch(e=>{ fail[k]=String(e.message||e); return null; });
+  const [dR,dS,dI,dP,pR,pS]=await Promise.all([
+    tryIt("tcgdex",dex("/rarities")),
+    tryIt("tcgdex",dex("/sets")),
+    tryIt("tcgdex",dex("/illustrators")),
+    tryIt("tcgdex",dex("/series/tcgp")),
+    tryIt("ptcg",  ptcg("/rarities").then(d=>d.data)),
+    tryIt("ptcg",  ptcg("/sets?pageSize=500").then(d=>d.data))
+  ]);
+  if(!dR&&!pR&&VOCAB.syncedAt) return VOCAB;     // everything offline: keep what we had
+
+  const rm=new Map();
+  const addR=(src,raw)=>{
+    const k=vkey(raw); if(!k) return;
+    let e=rm.get(k);
+    if(!e){ e={label:prettyRarity(raw),variants:{}}; rm.set(k,e); }
+    e.variants[src]=raw;
+    if(src==="ptcg") e.label=prettyRarity(raw);  // ptcg spells them in Title Case
+  };
+  (dR||[]).forEach(r=>addR("tcgdex",r));
+  (pR||[]).forEach(r=>addR("ptcg",r));
+
+  const sm=new Map();
+  const addS=(src,id,name)=>{
+    const k=vkey(name); if(!k) return;
+    let e=sm.get(k);
+    if(!e){ e={label:name,variants:{}}; sm.set(k,e); }
+    e.variants[src]=id;
+  };
+  const dexSets={};
+  (dS||[]).forEach(s=>{ dexSets[s.id]=s.name; addS("tcgdex",s.id,s.name); });
+  (pS||[]).forEach(s=>addS("ptcg",s.id,s.name));
+
+  const pocket=(dP&&dP.sets||[]).map(s=>s.id).filter(Boolean);
+  const v={
+    rarities:[...rm.values()].sort((a,b)=>a.label.localeCompare(b.label)),
+    sets:[...sm.values()].sort((a,b)=>a.label.localeCompare(b.label)),
+    artists:(dI||VOCAB.artists||[]),
+    dexSets:Object.keys(dexSets).length?dexSets:(VOCAB.dexSets||{}),
+    pocket:pocket.length?pocket:(VOCAB.pocket||POCKET_FALLBACK),
+    syncedAt:Date.now(),
+    report:{tcgdex:(dR||[]).length+" rarities / "+(dS||[]).length+" sets / "+(dI||[]).length+" artists",
+            ptcg:(pR||[]).length+" rarities / "+(pS||[]).length+" sets",
+            errors:fail}
+  };
+  applyVocab(v);
+  try{ localStorage.setItem(VOCAB_KEY,JSON.stringify(v)); }catch(e){}
+  return VOCAB;
+}
+function isPocket(id){
+  for(const s of pocketSets) if(id===s||id.startsWith(s+"-")) return true;
+  return false;
+}
+const rarityByLabel=l=>VOCAB.rarities.find(r=>r.label===l);
+
+/* tcgdex list results are skeletal, so fill them in; ptcg results arrive complete */
+async function hydrate(cards,onEach){
+  const queue=cards.filter(c=>!c._full&&c.src!=="ptcg");
+  let i=0;
+  const worker=async()=>{
+    while(i<queue.length){
+      const c=queue[i++];
+      try{
+        const d=await dex("/cards/"+encodeURIComponent(c.id));
+        c.artist=d.illustrator||""; c.rarity=d.rarity||"";
+        c.setName=(d.set&&d.set.name)||c.setName||""; c.setId=(d.set&&d.set.id)||c.setId||"";
+        c.image=c.image||d.image||null; c.localId=d.localId||c.localId;
+        if(c.image){ c.thumb=c.image+"/low.webp"; c.full=c.image+"/high.webp"; }
+        c.price=pickPrice(d);
+        c._full=true;
+      }catch(e){ c._full=true; c._err=true; }
+      onEach&&onEach(c);
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(6,queue.length)},worker));
+}
+function pickPrice(d){
+  const v=(d.variants_detailed||[]).find(x=>x.pricing);
+  if(!v) return null;
+  const cm=v.pricing.cardmarket, tp=v.pricing.tcgplayer;
+  const out={};
+  if(cm&&(cm.trend||cm.avg)) out.eur=cm.trend||cm.avg;
+  if(tp){
+    const k=Object.keys(tp).find(k=>tp[k]&&typeof tp[k]==="object"&&tp[k].productId!=null);
+    if(k){ out.tcgpId=tp[k].productId; if(tp[k].marketPrice!=null) out.usd=tp[k].marketPrice; }
+  }
+  return Object.keys(out).length?out:null;
+}
+
+/* ---------------- search ---------------- */
+let results=[], shown=0, seq=0, note="";
+const PAGE_SIZE=24;
+
+const filters=()=>({artist:$("#fArtist").value.trim(), set:$("#fSet").value.trim(), rarity:$("#fRarity").value});
+const hasQuery=()=>{ const f=filters(); return !!($("#q").value.trim()||f.artist||f.set||f.rarity); };
+
+/* Which indexes can answer this? A rarity only one index knows routes straight there. */
+function pickSources(){
+  const f=filters();
+  if(f.rarity){
+    const r=rarityByLabel(f.rarity);
+    const ks=r?Object.keys(r.variants):[];
+    if(ks.length) return ks;
+  }
+  return $("#allSources").checked?["tcgdex","ptcg"]:["tcgdex"];
+}
+
+/* ---- tcgdex ---- */
+const one=(field,op,val)=>field+"="+encodeURIComponent(op+":"+val);
+const dexQ=parts=>dex("/cards?"+parts.join("&"));
+function dexFilters(){
+  const f=filters(), p=[];
+  if(f.artist) p.push(one("illustrator","like",f.artist));
+  if(f.set)    p.push(one("set.name","like",f.set));
+  if(f.rarity){ const r=rarityByLabel(f.rarity); if(r&&r.variants.tcgdex) p.push(one("rarity","eq",r.variants.tcgdex)); }
+  return p;
+}
+/* "Flabebe" should still find "Flabébé": widen to a short prefix, then match ignoring accents. */
+async function accentRetry(term,fp){
+  if(term.length<4) return [];
+  const wide=await dexQ([one("name","like",term.slice(0,4))].concat(fp)).catch(()=>[]);
+  const nt=noAccent(term);
+  return wide.filter(c=>noAccent(c.name).includes(nt));
+}
+async function dexSearch(mode,term){
+  const fp=dexFilters();
+  let data;
+  if(mode==="id"&&term){
+    const d=await dex("/cards/"+encodeURIComponent(term));
+    data=[{id:d.id,name:d.name,localId:d.localId,image:d.image,artist:d.illustrator,
+           rarity:d.rarity,setName:d.set&&d.set.name,setId:d.set&&d.set.id,
+           price:pickPrice(d),_full:true}];
+  }else if(!term){
+    data=await dexQ(fp);
+  }else if(mode==="any"){
+    const b=await Promise.all(["name","illustrator","set.name"].map(f=>
+      dexQ([one(f,"like",term)].concat(fp)).catch(()=>[])));
+    const seen=new Set(); data=[];
+    b.forEach(x=>x.forEach(c=>{ if(!seen.has(c.id)){ seen.add(c.id); data.push(c); } }));
+    if(!data.length) data=await accentRetry(term,fp);
+  }else if(mode==="illustrator"){
+    data=await dexQ([one("illustrator","eq",term)].concat(fp));
+    if(!data.length) data=await dexQ([one("illustrator","like",term)].concat(fp));
+    data.forEach(c=>c.artist=c.artist||term);
+  }else if(mode==="set"){
+    data=await dexQ([one("set.name","like",term)].concat(fp));
+  }else{
+    data=await dexQ([one("name","like",term)].concat(fp));
+    if(!data.length) data=await accentRetry(term,fp);
+  }
+  return data.map(fromDex);
+}
+
+/* ---- pokemontcg.io ---- */
+function ptcgQuery(mode,term){
+  const f=filters(), q=[];
+  const quote=v=>/[\s:]/.test(v)?'"'+String(v).replace(/"/g,"")+'"':v;
+  const wild=v=>"*"+String(v).replace(/[*"]/g,"")+"*";
+  if(term){
+    if(mode==="id") q.push("id:"+quote(term));
+    else if(mode==="illustrator") q.push("artist:"+wild(term));
+    else if(mode==="set") q.push("set.name:"+wild(term));
+    else if(mode==="any") q.push("(name:"+wild(term)+" OR artist:"+wild(term)+" OR set.name:"+wild(term)+")");
+    else q.push("name:"+wild(term));
+  }
+  if(f.artist) q.push("artist:"+quote(f.artist));
+  if(f.set)    q.push("set.name:"+quote(f.set));
+  if(f.rarity){ const r=rarityByLabel(f.rarity); if(r&&r.variants.ptcg) q.push("rarity:"+quote(r.variants.ptcg)); }
+  return q.join(" ");
+}
+async function ptcgSearch(mode,term){
+  const q=ptcgQuery(mode,term);
+  if(!q) return [];
+  const d=await ptcg("/cards?pageSize=250&q="+encodeURIComponent(q));
+  return (d.data||[]).map(fromPtcg);
+}
+
+async function runSearch(){
+  const mode=$("#mode").value, term=$("#q").value.trim();
+  updateFilterBadge();
+  if(!hasQuery()){
+    results=[]; shown=0; note=""; renderResults(); renderBrowse(); $("#status").textContent=""; return;
+  }
+  const my=++seq;
+  $("#status").innerHTML='<span class="spin"></span>Searching…';
+  $("#results").innerHTML=""; results=[]; shown=0; note="";
+
+  const run=s=>(s==="tcgdex"?dexSearch(mode,term):ptcgSearch(mode,term))
+    .then(r=>({s,r})).catch(e=>({s,r:[],err:String(e.message||e)}));
+
+  let srcs=pickSources();
+  let hits=await Promise.all(srcs.map(run));
+  if(my!==seq) return;
+
+  /* nothing anywhere? try the index we skipped before giving up */
+  if(!hits.some(h=>h.r.length) && !srcs.includes("ptcg")){
+    const extra=await run("ptcg");
+    if(my!==seq) return;
+    if(extra.r.length){ hits=hits.concat(extra); srcs=srcs.concat("ptcg"); }
+  }
+
+  const seen=new Set(), parts=[]; let data=[];
+  hits.forEach(({s,r,err})=>{
+    parts.push(SRC[s].label+" "+(err?"unreachable":r.length));
+    r.forEach(c=>{ const k=dkey(c); if(!seen.has(k)){ seen.add(k); data.push(c); } });
+  });
+
+  if(mode!=="id" && !$("#inclPocket").checked){
+    const before=data.length;
+    data=data.filter(c=>!(c.src==="tcgdex"&&isPocket(c.id)));
+    const cut=before-data.length;
+    if(cut) note=cut+" TCG Pocket card"+(cut===1?"":"s")+" hidden.";
+  }
+  if(hits.every(h=>h.err)){
+    $("#status").textContent="Both card indexes are unreachable right now. The binder itself still works offline.";
+    return;
+  }
+  results=data; shown=0;
+  note=(parts.length>1?parts.join(" · ")+" · ":"")+(note||"");
+  renderResults(); renderBrowse();
+}
+
+function updateFilterBadge(){
+  const f=filters(), n=[f.artist,f.set,f.rarity].filter(Boolean).length;
+  $("#filtCount").textContent=n?"("+n+" active)":"";
+  $("#filtToggle").style.color=n?"var(--text)":"";
+}
+function renderBrowse(){
+  const box=$("#browseRow"), mode=$("#mode").value, term=$("#q").value.trim(), f=filters();
+  const out=[], add=(l,u)=>out.push('<a class="ext" target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(l)+'</a>');
+  const artist=f.artist||(mode==="illustrator"?term:"");
+  const set=f.set||(mode==="set"?term:"");
+  const name=(mode==="name"||mode==="any")?term:"";
+  if(artist) add("Artist on PkmnCards","https://pkmncards.com/artist/"+slug(artist)+"/");
+  if(set)    add("Set on PkmnCards","https://pkmncards.com/set/"+slug(set)+"/");
+  if(name)   add("“"+name+"” on PkmnCards","https://pkmncards.com/name/"+slug(name)+"/");
+  box.className=out.length?"browse":""; box.innerHTML=out.join("");
+}
+
+function renderResults(append){
+  const box=$("#results");
+  if(!append) box.innerHTML="";
+  if(!results.length){ $("#bMore").style.display="none"; return; }
+  const slice=results.slice(shown,shown+PAGE_SIZE);
+  shown+=slice.length;
+  const inBinder=placedIds();
+  slice.forEach(c=>{
+    const el=document.createElement("div");
+    el.className="res"+(inBinder.has(c.id)?" inbinder":"");
+    el.draggable=true; el.dataset.id=c.id;
+    el.innerHTML=cellHTML(c); el.title=cellTitle(c);
+    el.addEventListener("click",()=>placeFromResult(c));
+    el.addEventListener("dragstart",e=>{ drag={kind:"new",card:c}; e.dataTransfer.setData("text/plain",c.id); e.dataTransfer.effectAllowed="copy"; });
+    el.addEventListener("dragend",()=>{ drag=null; });
+    box.appendChild(el);
+  });
+  $("#bMore").style.display=shown<results.length?"":"none";
+  $("#status").textContent=results.length+" card"+(results.length===1?"":"s")+
+    " · showing "+shown+(note?" · "+note:"");
+  hydrate(slice,c=>{
+    const el=box.querySelector('.res[data-id="'+CSS.escape(c.id)+'"]');
+    if(el){ el.innerHTML=cellHTML(c); el.title=cellTitle(c); }
+  });
+}
+const cellTitle=c=>[c.name,c.artist,c.setName,c.localId&&("#"+c.localId),c.rarity]
+  .filter(Boolean).join(" · ");
+function cellHTML(c){
+  const t=c.thumb;
+  const foot=[c.setName,c.rarity].filter(Boolean).join(" · ");
+  return '<div class="thumb">'+(t?'<img loading="lazy" src="'+esc(t)+'" alt="">':'<div class="ph">'+esc(c.name)+'<br>no scan</div>')+'</div>'+
+    '<div class="meta"><b>'+esc(c.name)+'</b><span>'+esc(c.artist||c.id)+'</span>'+
+    (foot?'<span class="r">'+esc(foot)+'</span>':"")+'</div>';
+}
+function placedIds(){
+  const s=new Set();
+  S.pages.forEach(p=>p.slots.forEach(c=>c&&s.add(c.id)));
+  S.tray.forEach(c=>s.add(c.id));
+  return s;
+}
+
+/* ---------------- placing ---------------- */
+let active={page:0,slot:null};
+
+function toCard(c){
+  return {uid:uid(), src:c.src||"tcgdex", id:c.id, name:c.name, localId:c.localId||"",
+    setName:c.setName||"", setId:c.setId||"", artist:c.artist||"", rarity:c.rarity||"",
+    image:c.image||null, thumb:c.thumb||null, full:c.full||null,
+    price:c.price||null, status:"want", notes:""};
+}
+async function placeFromResult(c){
+  if(!c._full) await hydrate([c]);
+  if(active.slot==null){
+    const spot=firstEmpty(active.page);
+    if(spot==null){ S.tray.push(toCard(c)); flash("Page full — sent to the staging tray."); }
+    else { S.pages[active.page].slots[spot]=toCard(c); active.slot=advance(active.page,spot); }
+  }else{
+    S.pages[active.page].slots[active.slot]=toCard(c);
+    active.slot=advance(active.page,active.slot);
+  }
+  save(); render();
+}
+function firstEmpty(pi){ const s=S.pages[pi].slots; for(let i=0;i<SLOTS;i++) if(!s[i]) return i; return null; }
+function advance(pi,from){
+  const s=S.pages[pi].slots;
+  for(let i=from+1;i<SLOTS;i++) if(!s[i]) return i;
+  return null;
+}
+function flash(msg){ $("#status").textContent=msg; }
+
+/* drag & drop */
+let drag=null;
+
+/* touch-friendly alternative to dragging: arm a card, then tap where it should go */
+let moveFrom=null;
+function armMove(pi,si){
+  moveFrom={page:pi,slot:si};
+  document.body.classList.add("moving");
+  flash("Now tap the pocket to move it to. Tap the same one again to cancel.");
+}
+function doMove(pi,si){
+  const from=moveFrom; moveFrom=null;
+  document.body.classList.remove("moving");
+  if(!from) return;
+  if(from.page===pi && from.slot===si){ flash("Move cancelled."); render(); return; }
+  const a=S.pages[from.page].slots[from.slot], b=S.pages[pi].slots[si];
+  S.pages[pi].slots[si]=a; S.pages[from.page].slots[from.slot]=b;
+  save(); render();
+  flash(b?"Swapped the two cards.":"Moved.");
+}
+function slotDrop(pi,si){
+  if(!drag) return;
+  const dst=S.pages[pi].slots[si];
+  if(drag.kind==="new"){ S.pages[pi].slots[si]=toCard(drag.card); }
+  else if(drag.kind==="slot"){
+    const src=S.pages[drag.page].slots[drag.slot];
+    S.pages[drag.page].slots[drag.slot]=dst||null;
+    S.pages[pi].slots[si]=src;
+  }else if(drag.kind==="tray"){
+    const card=S.tray[drag.index];
+    S.tray.splice(drag.index,1);
+    if(dst) S.tray.push(dst);
+    S.pages[pi].slots[si]=card;
+  }
+  drag=null; save(); render();
+}
+function trayDrop(){
+  if(!drag) return;
+  if(drag.kind==="new") S.tray.push(toCard(drag.card));
+  else if(drag.kind==="slot"){
+    const c=S.pages[drag.page].slots[drag.slot];
+    if(c){ S.tray.push(c); S.pages[drag.page].slots[drag.slot]=null; }
+  }
+  drag=null; save(); render();
+}
+
+/* ---------------- render ---------------- */
+function render(){ renderStage(); renderStats(); renderLists(); renderChips(); }
+
+function renderStage(){
+  const board=$("#board");
+  const n=S.pages.length;
+  if(S.cursor>=n) S.cursor=Math.max(0,n-1);
+  board.innerHTML="";
+  if(S.view==="overview"){
+    const wrap=document.createElement("div"); wrap.className="overview";
+    S.pages.forEach((p,i)=>wrap.appendChild(miniEl(p,i)));
+    board.appendChild(wrap);
+    $("#pageLbl").textContent=n+" page"+(n===1?"":"s")+" · "+n*SLOTS+" pockets";
+    return;
+  }
+  const wrap=document.createElement("div");
+  wrap.className="spread "+(S.view==="single"?"single":"");
+  if(S.view==="single"){
+    wrap.appendChild(pageEl(S.pages[S.cursor],S.cursor,""));
+    $("#pageLbl").textContent="Page "+(S.cursor+1)+" of "+n;
+  }else{
+    const a=S.cursor-(S.cursor%2), b=a+1;
+    wrap.appendChild(pageEl(S.pages[a],a,"left"));
+    wrap.appendChild(ringsEl());
+    if(S.pages[b]) wrap.appendChild(pageEl(S.pages[b],b,"right"));
+    $("#pageLbl").textContent=S.pages[b]?("Pages "+(a+1)+"–"+(b+1)+" of "+n):("Page "+(a+1)+" of "+n);
+  }
+  board.appendChild(wrap);
+}
+function ringsEl(){
+  const d=document.createElement("div"); d.className="rings";
+  d.innerHTML="<i></i><i></i><i></i><i></i>";
+  return d;
+}
+function pageProgress(p){
+  const f=p.slots.filter(Boolean).length;
+  const o=p.slots.filter(c=>c&&c.status==="owned").length;
+  return {f,o,w:f-o};
+}
+function pageEl(p,i,side){
+  const el=document.createElement("div");
+  el.className="page "+side;
+  const pr=pageProgress(p);
+  el.innerHTML=
+    '<div class="pagehead">'+
+      '<div class="swatch" style="background:'+esc(p.color)+'" title="Change colour"></div>'+
+      '<input class="ptitle" value="'+esc(p.title)+'">'+
+      '<span class="pnum">'+pr.o+"/"+pr.f+" · p"+(i+1)+'</span>'+
+    '</div>'+
+    '<div class="pbar"><i class="o" style="width:'+(pr.o/SLOTS*100)+'%"></i><i class="w" style="width:'+(pr.w/SLOTS*100)+'%"></i></div>'+
+    '<div class="grid"></div>';
+  el.querySelector(".swatch").addEventListener("click",()=>{
+    p.color=PAGE_COLORS[(PAGE_COLORS.indexOf(p.color)+1)%PAGE_COLORS.length]; save(); render();
+  });
+  const ti=el.querySelector(".ptitle");
+  ti.addEventListener("input",()=>{ p.title=ti.value; save(); });
+  ti.addEventListener("focus",()=>{ S.cursor=i; });
+  const g=el.querySelector(".grid");
+  p.slots.forEach((c,si)=>g.appendChild(slotEl(c,i,si)));
+  return el;
+}
+function slotEl(c,pi,si){
+  const el=document.createElement("div");
+  el.className="slot"+(c?" filled":"")+((active.page===pi&&active.slot===si)?" active":"");
+  el.dataset.pi=pi; el.dataset.si=si;
+  if(c){
+    const t=c.thumb;
+    el.innerHTML=
+      (t?'<img loading="lazy" src="'+esc(t)+'" alt="'+esc(c.name)+'">'
+        :'<div class="noimg"><b>'+esc(c.name)+'</b><span>'+esc(c.setName||c.id)+'</span></div>')+
+      '<button class="dot '+c.status+'" title="'+(c.status==="owned"?"Owned — click to mark as hunting":"Hunting — click to mark as owned")+'">'+(c.status==="owned"?"✓":"")+'</button>'+
+      '<button class="xbtn" title="Remove">×</button>'+
+      '<div class="cap"><b>'+esc(c.name)+'</b><span>'+esc(c.artist||"—")+'</span><span>'+esc(c.setName||"")+(c.localId?" #"+esc(c.localId):"")+'</span></div>';
+    el.draggable=true;
+    el.querySelector(".dot").addEventListener("click",e=>{
+      e.stopPropagation(); c.status=c.status==="owned"?"want":"owned"; save(); render();
+    });
+    el.querySelector(".xbtn").addEventListener("click",e=>{
+      e.stopPropagation(); S.pages[pi].slots[si]=null; save(); render();
+    });
+    el.addEventListener("click",()=>{ if(moveFrom){ doMove(pi,si); return; } openCard(pi,si); });
+    el.addEventListener("dragstart",e=>{ drag={kind:"slot",page:pi,slot:si}; el.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",c.id); });
+    el.addEventListener("dragend",()=>{ el.classList.remove("dragging"); drag=null; });
+  }else{
+    el.innerHTML='<div class="idx">'+(si+1)+'</div>';
+    el.addEventListener("click",()=>{ if(moveFrom){ doMove(pi,si); return; } active={page:pi,slot:si}; render(); });
+  }
+  el.addEventListener("dragover",e=>{ if(drag){ e.preventDefault(); el.classList.add("dragover"); } });
+  el.addEventListener("dragleave",()=>el.classList.remove("dragover"));
+  el.addEventListener("drop",e=>{ e.preventDefault(); el.classList.remove("dragover"); slotDrop(pi,si); });
+  return el;
+}
+function miniEl(p,i){
+  const el=document.createElement("div");
+  el.className="mini"; el.draggable=true; el.dataset.pi=i;
+  const pr=pageProgress(p);
+  el.innerHTML='<div class="mh"><div class="swatch" style="background:'+esc(p.color)+'"></div>'+
+    '<b>'+esc(p.title)+'</b><span class="pnum">'+pr.o+"/"+pr.f+'</span></div><div class="grid"></div>';
+  const g=el.querySelector(".grid");
+  p.slots.forEach(c=>{
+    const s=document.createElement("div");
+    s.className="slot"+(c?" filled":"");
+    const t=c&&c.thumb;
+    s.innerHTML=(t?'<img loading="lazy" src="'+esc(t)+'" alt="">':"")+
+      (c?'<span class="dot '+c.status+'"></span>':"");
+    g.appendChild(s);
+  });
+  el.addEventListener("click",()=>{ S.cursor=i; setView("spread"); });
+  el.addEventListener("dragstart",e=>{ drag={kind:"page",index:i}; e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain","page"+i); });
+  el.addEventListener("dragend",()=>{ drag=null; });
+  el.addEventListener("dragover",e=>{ if(drag&&drag.kind==="page"){ e.preventDefault(); el.classList.add("dragover"); } });
+  el.addEventListener("dragleave",()=>el.classList.remove("dragover"));
+  el.addEventListener("drop",e=>{
+    e.preventDefault(); el.classList.remove("dragover");
+    if(drag&&drag.kind==="page"&&drag.index!==i){
+      const [pg]=S.pages.splice(drag.index,1); S.pages.splice(i,0,pg); save(); render();
+    }
+    drag=null;
+  });
+  return el;
+}
+
+/* ---------------- stats / lists ---------------- */
+function allCards(){ const a=[]; S.pages.forEach((p,pi)=>p.slots.forEach((c,si)=>c&&a.push({c,pi,si}))); return a; }
+function renderStats(){
+  const cards=allCards(), total=S.pages.length*SLOTS;
+  const owned=cards.filter(x=>x.c.status==="owned").length, want=cards.length-owned;
+  $("#stFilled").textContent=cards.length+"/"+total;
+  $("#stOwned").textContent=owned;
+  $("#stWant").textContent=want;
+  $("#stPct").textContent=(cards.length?Math.round(owned/cards.length*100):0)+"%";
+  $("#barO").style.width=(owned/total*100)+"%";
+  $("#barW").style.width=(want/total*100)+"%";
+
+  const eur=cards.filter(x=>x.c.status==="want"&&x.c.price&&x.c.price.eur)
+                 .reduce((s,x)=>s+x.c.price.eur,0);
+  $("#statBinder").innerHTML=[
+    ["Pages",S.pages.length],["Pockets",total],["Planned",cards.length],
+    ["Owned",owned],["Still hunting",want],["Empty pockets",total-cards.length],
+    ["In staging tray",S.tray.length],
+    ["Est. cost of want list",eur?("€"+eur.toFixed(0)):"—"]
+  ].map(([k,v])=>'<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
+
+  const by=(key)=>{
+    const m=new Map();
+    cards.forEach(x=>{ const k=x.c[key]||"—"; m.set(k,(m.get(k)||0)+1); });
+    return [...m].sort((a,b)=>b[1]-a[1]).slice(0,10);
+  };
+  const fmt=rows=>rows.length?rows.map(([k,v])=>'<div class="kv"><span>'+esc(k)+'</span><b>'+v+'</b></div>').join("")
+                            :'<div class="kv"><span>Nothing placed yet</span><b>0</b></div>';
+  $("#statArtist").innerHTML=fmt(by("artist"));
+  $("#statSet").innerHTML=fmt(by("setName"));
+}
+function renderLists(){
+  const tray=$("#tray");
+  tray.innerHTML=S.tray.length?"":'<div class="empty">Empty — drag cards here to park them</div>';
+  S.tray.forEach((c,i)=>{
+    const el=document.createElement("div");
+    el.className="res"; el.draggable=true; el.title=c.name+" — "+(c.artist||"");
+    const t=c.thumb;
+    el.innerHTML='<div class="thumb">'+(t?'<img loading="lazy" src="'+esc(t)+'">':'<div class="ph">'+esc(c.name)+'</div>')+'</div>';
+    el.addEventListener("dragstart",e=>{ drag={kind:"tray",index:i}; e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",c.id); });
+    el.addEventListener("dragend",()=>{ drag=null; });
+    el.addEventListener("click",()=>{
+      const spot=active.slot!=null?active.slot:firstEmpty(active.page);
+      if(spot==null) return flash("That page is full.");
+      S.tray.splice(i,1); S.pages[active.page].slots[spot]=c;
+      active.slot=advance(active.page,spot); save(); render();
+    });
+    tray.appendChild(el);
+  });
+
+  const cards=allCards();
+  const row=x=>{
+    const t=x.c.thumb;
+    return '<div class="li">'+(t?'<img loading="lazy" src="'+esc(t)+'">':'<img>')+
+      '<div class="t"><b>'+esc(x.c.name)+'</b><span>'+esc(x.c.artist||"—")+" · "+esc(x.c.setName||x.c.id)+
+      (x.c.localId?" #"+esc(x.c.localId):"")+'</span></div>'+
+      '<span class="loc">p'+(x.pi+1)+"·"+(x.si+1)+'</span></div>';
+  };
+  const w=cards.filter(x=>x.c.status==="want"), o=cards.filter(x=>x.c.status==="owned");
+  $("#wantList").innerHTML=w.length?w.map(row).join(""):'<div class="hint">Nothing on the hunt list.</div>';
+  $("#ownList").innerHTML=o.length?o.map(row).join(""):'<div class="hint">Nothing marked owned yet.</div>';
+}
+function renderChips(){
+  const box=$("#chips"); box.innerHTML="";
+  const mk=(label,cls,onClick,onX)=>{
+    const b=document.createElement("button");
+    b.className="chip "+cls; b.innerHTML=esc(label)+(onX?' <span class="x">×</span>':"");
+    b.addEventListener("click",e=>{
+      if(onX&&e.target.classList.contains("x")){ e.stopPropagation(); onX(); return; }
+      onClick();
+    });
+    box.appendChild(b);
+  };
+  S.favs.forEach((n,i)=>mk(n,"",()=>{ $("#mode").value="name"; $("#q").value=n; runSearch(); },
+    ()=>{ S.favs.splice(i,1); save(); renderChips(); }));
+  S.artists.forEach((n,i)=>mk(n,"art",()=>{ $("#mode").value="illustrator"; $("#q").value=n; runSearch(); },
+    ()=>{ S.artists.splice(i,1); save(); renderChips(); }));
+  const term=$("#q").value.trim(), mode=$("#mode").value;
+  if(term&&mode!=="id"&&mode!=="set"){
+    const isArtist=mode==="illustrator";
+    const list=isArtist?S.artists:S.favs;
+    if(!list.some(x=>x.toLowerCase()===term.toLowerCase()))
+      mk("+ pin “"+term+"”"+(isArtist?" as artist":""),"add",()=>{ list.push(term); save(); renderChips(); },null);
+  }
+}
+
+/* ---------------- card detail modal ---------------- */
+function openModal(html){ $("#modal").innerHTML=html; $("#veil").classList.add("on"); }
+function closeModal(){ $("#veil").classList.remove("on"); $("#modal").innerHTML=""; }
+$("#veil").addEventListener("click",e=>{ if(e.target===$("#veil")) closeModal(); });
+
+function openCard(pi,si){
+  const c=S.pages[pi].slots[si]; if(!c) return;
+  const big=c.full||c.thumb;
+  const pr=c.price?('<div class="price">'+(c.price.eur?"Cardmarket <b>€"+c.price.eur.toFixed(2)+"</b>":"")+
+    (c.price.usd?" TCGplayer <b>$"+c.price.usd.toFixed(2)+"</b>":"")+"</div>"):"";
+  openModal(
+    '<div class="mhead"><h2>Pocket '+(si+1)+" · page "+(pi+1)+'</h2>'+
+      '<button class="btn sm" id="mRemove">Remove</button>'+
+      '<button class="btn sm" id="mMove">Move</button>'+
+      '<button class="btn sm" id="mTray">To tray</button>'+
+      '<button class="btn sm" id="mClose">Close</button></div>'+
+    '<div class="mbody"><div class="detail">'+
+      '<div class="art">'+(big?'<img src="'+esc(big)+'" alt="">':'<div class="ph">no scan available</div>')+'</div>'+
+      '<div class="info">'+
+        '<h3>'+esc(c.name)+'</h3>'+
+        '<div class="sub">'+esc(c.artist||"unknown artist")+" · "+esc(c.setName||c.setId||"")+
+          (c.localId?" #"+esc(c.localId):"")+(c.rarity?" · "+esc(c.rarity):"")+"</div>"+pr+
+        '<div class="field" style="margin-top:14px"><label>Look up / buy</label><div class="browse">'+
+          '<a class="ext" target="_blank" rel="noopener" href="'+esc(LINKS.tcgplayer(c))+'">TCGplayer</a>'+
+          '<a class="ext" target="_blank" rel="noopener" href="'+esc(LINKS.cardmarket(c))+'">Cardmarket</a>'+
+          '<a class="ext" target="_blank" rel="noopener" href="'+esc(LINKS.pkmncards(c))+'">PkmnCards</a>'+
+          (c.artist?'<a class="ext" target="_blank" rel="noopener" href="https://pkmncards.com/artist/'+esc(slug(c.artist))+'/">More by '+esc(c.artist)+'</a>':"")+
+        '</div></div>'+
+        '<div class="field"><label>Status</label><div class="pillrow">'+
+          '<button class="pill want'+(c.status==="want"?" on":"")+'" data-s="want">Hunting</button>'+
+          '<button class="pill owned'+(c.status==="owned"?" on":"")+'" data-s="owned">Owned</button>'+
+        '</div></div>'+
+        '<div class="field"><label>Notes</label><textarea id="mNotes" rows="3" placeholder="Condition, grade, where to buy, price paid…">'+esc(c.notes)+'</textarea></div>'+
+        '<div class="hint">Card ID <code>'+esc(c.id)+'</code></div>'+
+      '</div></div></div>'
+  );
+  $("#mClose").onclick=closeModal;
+  $("#mRemove").onclick=()=>{ S.pages[pi].slots[si]=null; save(); render(); closeModal(); };
+  $("#mTray").onclick=()=>{ S.tray.push(c); S.pages[pi].slots[si]=null; save(); render(); closeModal(); };
+  $("#mMove").onclick=()=>{ closeModal(); armMove(pi,si); };
+  $("#mNotes").addEventListener("input",e=>{ c.notes=e.target.value; save(); });
+  $("#modal").querySelectorAll(".pill").forEach(b=>b.onclick=()=>{
+    c.status=b.dataset.s; save(); render(); openCard(pi,si);
+  });
+}
+
+/* ---------------- toolbar ---------------- */
+function setView(v){
+  S.view=v; save();
+  document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  render();
+}
+document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.dataset.p===b.dataset.t));
+});
+$("#bPrev").onclick=()=>{ S.cursor=Math.max(0,S.cursor-(S.view==="spread"?2:1)); active={page:S.cursor,slot:null}; save(); render(); };
+$("#bNext").onclick=()=>{ S.cursor=Math.min(S.pages.length-1,S.cursor+(S.view==="spread"?2:1)); active={page:S.cursor,slot:null}; save(); render(); };
+$("#bAddPage").onclick=()=>{ S.pages.push(newPage(S.pages.length)); S.cursor=S.pages.length-1; save(); render(); };
+$("#bDelPage").onclick=()=>{
+  if(S.pages.length<=1) return alert("A binder needs at least one page.");
+  const p=S.pages[S.cursor], n=p.slots.filter(Boolean).length;
+  if(n&&!confirm('Delete "'+p.title+'"? '+n+" card"+(n===1?"":"s")+" planned on it will be lost.")) return;
+  S.pages.splice(S.cursor,1); S.cursor=Math.max(0,S.cursor-1); active={page:S.cursor,slot:null}; save(); render();
+};
+$("#bClearPage").onclick=()=>{
+  const p=S.pages[S.cursor];
+  if(!p.slots.some(Boolean)) return;
+  if(!confirm('Clear every pocket on "'+p.title+'"?')) return;
+  p.slots=Array(SLOTS).fill(null); save(); render();
+};
+$("#bFill").onclick=async()=>{
+  if(!results.length) return flash("Search for something first.");
+  const p=S.pages[S.cursor], have=placedIds();
+  const pool=results.filter(c=>!have.has(c.id));
+  const need=p.slots.filter(x=>!x).length;
+  if(!need) return flash("This page is already full.");
+  const take=pool.slice(0,need);
+  await hydrate(take);
+  take.forEach(c=>{ const i=firstEmpty(S.cursor); if(i!=null) p.slots[i]=toCard(c); });
+  save(); render(); flash("Placed "+take.length+" card"+(take.length===1?"":"s")+" on "+p.title+".");
+};
+$("#bPrint").onclick=()=>{ const v=S.view; setView("overview"); setTimeout(()=>{ print(); setView(v); },120); };
+$("#bTrayClear").onclick=()=>{ if(S.tray.length&&confirm("Empty the staging tray?")){ S.tray=[]; save(); render(); } };
+$("#bCopyWants").onclick=()=>{
+  const txt=allCards().filter(x=>x.c.status==="want")
+    .map(x=>[x.c.name,(x.c.setName||x.c.setId)+(x.c.localId?" #"+x.c.localId:""),x.c.artist||"—",
+             x.c.rarity||"—","p"+(x.pi+1)+"·"+(x.si+1),LINKS.tcgplayer(x.c)].join(" | "))
+    .join("\n");
+  if(!txt) return alert("Nothing on the hunt list yet.");
+  navigator.clipboard.writeText(txt).then(()=>flash("Want list copied to clipboard."),
+    ()=>openModal('<div class="mhead"><h2>Want list</h2><button class="btn sm" onclick="document.getElementById(\'veil\').classList.remove(\'on\')">Close</button></div><div class="mbody"><textarea class="dump">'+esc(txt)+'</textarea></div>'));
+};
+$("#bExport").onclick=()=>{
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=(S.name||"binder").replace(/[^\w-]+/g,"_")+".json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$("#bImport").onclick=()=>$("#file").click();
+$("#file").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!d||!Array.isArray(d.pages)) throw new Error("not a binder file");
+      if(!confirm("Replace the current binder with “"+(d.name||"imported")+"”?")) return;
+      S=d; normalize(); $("#binderName").value=S.name||"My Binder";
+      active={page:0,slot:null}; save(); setView(S.view||"spread");
+    }catch(err){ alert("Could not read that file: "+err.message); }
+  };
+  r.readAsText(f); e.target.value="";
+});
+$("#bReset").onclick=()=>{
+  if(!confirm("Wipe the whole binder and start over? Export first if you want a backup.")) return;
+  S=blank(); $("#binderName").value=S.name; active={page:0,slot:null}; save(); setView("spread");
+};
+$("#binderName").addEventListener("input",e=>{ S.name=e.target.value; save(); });
+
+$("#tray").addEventListener("dragover",e=>{ if(drag&&drag.kind!=="page"){ e.preventDefault(); $("#tray").classList.add("dragover"); } });
+$("#tray").addEventListener("dragleave",()=>$("#tray").classList.remove("dragover"));
+$("#tray").addEventListener("drop",e=>{ e.preventDefault(); $("#tray").classList.remove("dragover"); trayDrop(); });
+
+/* search wiring */
+let qT=null;
+const debounced=()=>{ clearTimeout(qT); qT=setTimeout(()=>{ runSearch(); renderChips(); },350); };
+$("#q").addEventListener("input",debounced);
+$("#q").addEventListener("keydown",e=>{ if(e.key==="Enter"){ clearTimeout(qT); runSearch(); renderChips(); } });
+$("#fArtist").addEventListener("input",debounced);
+$("#fSet").addEventListener("input",debounced);
+$("#fRarity").addEventListener("change",()=>runSearch());
+$("#inclPocket").addEventListener("change",()=>runSearch());
+$("#allSources").addEventListener("change",()=>runSearch());
+$("#bClearFilt").onclick=()=>{ $("#fArtist").value=""; $("#fSet").value=""; $("#fRarity").value=""; runSearch(); };
+$("#filtToggle").onclick=()=>{
+  const open=$("#filters").classList.toggle("open");
+  $("#filtToggle").classList.toggle("open",open);
+};
+$("#mode").addEventListener("change",()=>{
+  const m=$("#mode").value;
+  $("#q").placeholder={any:"Charizard, Arita, Base Set…",name:"Charizard…",
+    illustrator:"Mitsuhiro Arita…",set:"Base Set…",id:"base1-4"}[m];
+  fillDatalist(m); runSearch(); renderChips();
+});
+$("#bMore").onclick=()=>renderResults(true);
+
+/* every picker below is drawn from the merged vocabulary, so it grows on its own */
+const visibleSets=()=>VOCAB.sets.filter(s=>!(s.variants.tcgdex&&pocketSets.has(s.variants.tcgdex)));
+function fillDatalist(mode){
+  const dl=$("#dl"); dl.innerHTML="";
+  if(mode==="illustrator") dl.innerHTML=VOCAB.artists.map(n=>'<option value="'+esc(n)+'">').join("");
+  else if(mode==="set")    dl.innerHTML=visibleSets().map(x=>'<option value="'+esc(x.label)+'">').join("");
+}
+function fillFilterLists(){
+  const keep=$("#fRarity").value;
+  $("#dlArtist").innerHTML=VOCAB.artists.map(n=>'<option value="'+esc(n)+'">').join("");
+  $("#dlSet").innerHTML=visibleSets().map(x=>'<option value="'+esc(x.label)+'">').join("");
+  $("#fRarity").innerHTML='<option value="">any</option>'+VOCAB.rarities.map(r=>{
+    const only=Object.keys(r.variants).length===1?" ("+SRC[Object.keys(r.variants)[0]].label+")":"";
+    return '<option value="'+esc(r.label)+'">'+esc(r.label+only)+'</option>';
+  }).join("");
+  if(keep) $("#fRarity").value=keep;
+  renderSources();
+}
+function renderSources(){
+  const box=$("#statSources"); if(!box) return;
+  const when=VOCAB.syncedAt?new Date(VOCAB.syncedAt).toLocaleString():"never";
+  const rep=VOCAB.report||{}, errs=rep.errors||{};
+  const row=(k,v)=>'<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';
+  box.innerHTML=
+    row("TCGdex", errs.tcgdex?"unreachable":(rep.tcgdex||"—"))+
+    row("pokemontcg.io", errs.ptcg?"unreachable":(rep.ptcg||"—"))+
+    row("PkmnCards","links only (no CORS)")+
+    row("Rarities merged", VOCAB.rarities.length)+
+    row("Sets merged", VOCAB.sets.length)+
+    row("Last synced", when);
+}
+async function syncVocab(force){
+  const b=$("#bSync"); if(b){ b.disabled=true; b.textContent="Syncing…"; }
+  try{ await loadVocab(force); }catch(e){}
+  fillDatalist($("#mode").value); fillFilterLists();
+  if(b){ b.disabled=false; b.textContent="Refresh card data"; }
+}
+
+/* keyboard */
+document.addEventListener("keydown",e=>{
+  const tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select") return;
+  if(e.key==="Escape") return closeModal();
+  if(e.key==="["){ $("#bPrev").click(); }
+  if(e.key==="]"){ $("#bNext").click(); }
+  if(e.key==="Backspace"||e.key==="Delete"){
+    if(active.slot!=null&&S.pages[active.page].slots[active.slot]){
+      e.preventDefault(); S.pages[active.page].slots[active.slot]=null; save(); render();
+    }
+  }
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){
+    e.preventDefault();
+    let s=active.slot==null?0:active.slot;
+    if(e.key==="ArrowLeft") s--; if(e.key==="ArrowRight") s++;
+    if(e.key==="ArrowUp") s-=3; if(e.key==="ArrowDown") s+=3;
+    if(s<0||s>=SLOTS) return;
+    active.slot=s; render();
+  }
+});
+
+/* boot */
+load();
+$("#binderName").value=S.name;
+active={page:S.cursor||0,slot:null};
+document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.view));
+render();
+$("#bSync").onclick=()=>syncVocab(true);
+syncVocab(false);
+</script>
+</body>
+</html>

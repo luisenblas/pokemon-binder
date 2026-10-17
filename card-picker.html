@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Picker</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#151b23; --panel2:#1b232d; --pocket:#0a0e13;
+  --line:#28323f; --line2:#3a4756; --text:#e6edf3; --dim:#8b98a8; --dim2:#5f6c7b;
+  --accent:#ffcb05; --accent2:#4a7dff; --pick:#ffcb05;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);overflow:hidden;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px}
+
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;flex-wrap:wrap}
+h1{font-size:15px;font-weight:650}
+h1 span{color:var(--dim);font-weight:400}
+.count{margin-left:auto;display:flex;align-items:baseline;gap:8px;
+  font-variant-numeric:tabular-nums}
+.count b{font-size:19px;color:var(--accent)}
+.count span{font-size:11.5px;color:var(--dim)}
+.btn{padding:6px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);
+  font-size:12.5px;white-space:nowrap}
+.btn:hover{border-color:var(--line2)}
+.btn.pri{background:var(--accent);color:#1a1400;border-color:var(--accent);font-weight:650}
+.btn.pri:hover{background:#ffd633}
+
+.tools{display:flex;gap:8px;align-items:center;padding:8px 16px;background:var(--panel);
+  border-bottom:1px solid var(--line);flex:0 0 auto;flex-wrap:wrap}
+input[type=search],select,input.f{background:var(--bg);border:1px solid var(--line);
+  border-radius:7px;padding:6px 9px;font-size:13px}
+input[type=search]{flex:1;min-width:160px;max-width:300px}
+input:focus,select:focus{outline:none;border-color:var(--accent2)}
+.tog{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.tog input{accent-color:var(--accent)}
+
+main{flex:1;display:flex;min-height:0}
+nav{width:190px;flex:0 0 auto;background:var(--panel);border-right:1px solid var(--line);
+  overflow:auto;padding:10px 0}
+nav button{display:flex;width:100%;gap:8px;padding:7px 14px;font-size:12.5px;color:var(--dim);
+  text-align:left;align-items:baseline}
+nav button:hover{background:var(--panel2);color:var(--text)}
+nav button b{margin-left:auto;font-size:10.5px;color:var(--dim2);font-variant-numeric:tabular-nums}
+nav button.has b{color:var(--accent)}
+
+#board{flex:1;overflow:auto;padding:16px}
+.ghead{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px;padding-bottom:6px;
+  border-bottom:1px solid var(--line)}
+.ghead:first-child{margin-top:0}
+.ghead h2{font-size:14px;font-weight:650}
+.ghead .n{margin-left:auto;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.ghead .n b{color:var(--accent)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:11px}
+.c{position:relative;border-radius:7px;overflow:hidden;background:var(--pocket);
+  border:1px solid var(--line);cursor:pointer;transition:.12s}
+.c:hover{border-color:var(--line2);transform:translateY(-2px)}
+.c img{width:100%;aspect-ratio:63/88;object-fit:cover;display:block;
+  opacity:.72;transition:.14s}
+.c.on img{opacity:1}
+.c.on{border-color:var(--pick);box-shadow:0 0 0 1px var(--pick) inset}
+.c .tick{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;
+  border:1.5px solid rgba(0,0,0,.5);background:rgba(10,14,19,.75);z-index:2;
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;
+  color:transparent;transition:.12s}
+.c.on .tick{background:var(--pick);color:#1a1400}
+.c .meta{padding:5px 6px 6px;background:var(--panel2)}
+.c .meta b{display:block;font-size:11px;font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c .meta i{display:block;font-style:normal;font-size:9px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c .meta em{display:block;font-style:normal;font-size:8.5px;color:var(--dim2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--dim2);font-size:13px;padding:40px 0;text-align:center}
+
+.veil{position:fixed;inset:0;background:rgba(4,7,11,.82);display:none;z-index:50;
+  padding:22px;overflow:auto;backdrop-filter:blur(3px)}
+.veil.on{display:block}
+.modal{max-width:1000px;margin:0 auto;background:var(--panel);border:1px solid var(--line2);
+  border-radius:12px;overflow:hidden}
+.mh{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:var(--panel);z-index:2}
+.mh h2{font-size:15px;flex:1}
+.mb{padding:16px}
+.page{background:linear-gradient(160deg,#1d2531,#151c25);border:1px solid var(--line);
+  border-radius:10px;padding:11px;margin-bottom:14px}
+.page h3{font-size:12px;color:var(--dim);margin-bottom:8px;font-weight:600}
+.p9{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.p9 div{aspect-ratio:63/88;border-radius:5px;background:var(--pocket);
+  border:1px dashed var(--line);overflow:hidden}
+.p9 img{width:100%;height:100%;object-fit:cover;display:block}
+textarea.dump{width:100%;height:260px;background:var(--bg);border:1px solid var(--line);
+  border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+@media(max-width:820px){nav{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>My picker <span>&middot; Treecko line, Leafeon, Rayquaza, Charizard</span></h1>
+    <div class="count"><b id="cN">0</b><span>picked</span>
+      <b id="cP">0</b><span>pages of 9</span></div>
+    <button class="btn" id="bAlbum">Album preview</button>
+    <button class="btn pri" id="bExport">Export to binder</button>
+    <button class="btn" id="bClear">Clear</button>
+  </header>
+  <div class="tools">
+    <input type="search" id="q" placeholder="search name, set or artist&hellip;" autocomplete="off">
+    <input class="f" id="fArtist" list="dlA" placeholder="artist" autocomplete="off" size="18">
+    <datalist id="dlA"></datalist>
+    <select id="fRar"><option value="">any rarity</option></select>
+    <label class="tog"><input type="checkbox" id="only"> only my picks</label>
+    <span id="status" style="font-size:12px;color:var(--dim2);margin-left:auto"></span>
+  </div>
+  <main>
+    <nav id="nav"></nav>
+    <div id="board"></div>
+  </main>
+</div>
+
+<div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+
+<script>
+"use strict";
+const CARDS=[{"i": "ex3-31", "g": "Treecko line", "n": "Grovyle", "u": "31", "s": "Dragon", "sid": "ex3", "y": "2003", "a": "Atsuko Nishida", "r": "Uncommon", "t": "https://images.pokemontcg.io/ex3/31.png", "f": "https://images.pokemontcg.io/ex3/31_hires.png"}, {"i": "ex3-80", "g": "Treecko line", "n": "Treecko", "u": "80", "s": "Dragon", "sid": "ex3", "y": "2003", "a": "Hajime Kusajima", "r": "Common", "t": "https://images.pokemontcg.io/ex3/80.png", "f": "https://images.pokemontcg.io/ex3/80_hires.png"}, {"i": "np-3", "g": "Treecko line", "n": "Treecko", "u": "3", "s": "Nintendo Black Star Promos", "sid": "np", "y": "2003", "a": "Atsuko Nishida", "r": "Promo", "t": "https://images.pokemontcg.io/np/3.png", "f": "https://images.pokemontcg.io/np/3_hires.png"}, {"i": "dp5-7", "g": "Leafeon", "n": "Leafeon", "u": "7", "s": "Majestic Dawn", "sid": "dp5", "y": "2008", "a": "Kouki Saitou", "r": "Rare Holo", "t": "https://images.pokemontcg.io/dp5/7.png", "f": "https://images.pokemontcg.io/dp5/7_hires.png"}, {"i": "dp5-24", "g": "Leafeon", "n": "Leafeon", "u": "24", "s": "Majestic Dawn", "sid": "dp5", "y": "2008", "a": "Masakazu Fukuda", "r": "Rare", "t": "https://images.pokemontcg.io/dp5/24.png", "f": "https://images.pokemontcg.io/dp5/24_hires.png"}, {"i": "dp5-99", "g": "Leafeon", "n": "Leafeon LV.X", "u": "99", "s": "Majestic Dawn", "sid": "dp5", "y": "2008", "a": "Ryo Ueda", "r": "Rare Holo LV.X", "t": "https://images.pokemontcg.io/dp5/99.png", "f": "https://images.pokemontcg.io/dp5/99_hires.png"}, {"i": "ex3-97", "g": "Rayquaza", "n": "Rayquaza ex", "u": "97", "s": "Dragon", "sid": "ex3", "y": "2003", "a": "Hikaru Koike", "r": "Rare Holo EX", "t": "https://images.pokemontcg.io/ex3/97.png", "f": "https://images.pokemontcg.io/ex3/97_hires.png"}, {"i": "np-39", "g": "Rayquaza", "n": "Rayquaza ex", "u": "39", "s": "Nintendo Black Star Promos", "sid": "np", "y": "2003", "a": "Ryo Ueda", "r": "Promo", "t": "https://images.pokemontcg.io/np/39.png", "f": "https://images.pokemontcg.io/np/39_hires.png"}, {"i": "pop1-3", "g": "Rayquaza", "n": "Rayquaza", "u": "3", "s": "POP Series 1", "sid": "pop1", "y": "2004", "a": "Katsura Tabata", "r": "Rare", "t": "https://images.pokemontcg.io/pop1/3.png", "f": "https://images.pokemontcg.io/pop1/3_hires.png"}, {"i": "base1-4", "g": "Charizard", "n": "Charizard", "u": "4", "s": "Base", "sid": "base1", "y": "1999", "a": "Mitsuhiro Arita", "r": "Rare Holo", "t": "https://images.pokemontcg.io/base1/4.png", "f": "https://images.pokemontcg.io/base1/4_hires.png"}, {"i": "base4-4", "g": "Charizard", "n": "Charizard", "u": "4", "s": "Base Set 2", "sid": "base4", "y": "2000", "a": "Mitsuhiro Arita", "r": "Rare Holo", "t": "https://images.pokemontcg.io/base4/4.png", "f": "https://images.pokemontcg.io/base4/4_hires.png"}, {"i": "gym2-2", "g": "Charizard", "n": "Blaine's Charizard", "u": "2", "s": "Gym Challenge", "sid": "gym2", "y": "2000", "a": "Ken Sugimori", "r": "Rare Holo", "t": "https://images.pokemontcg.io/gym2/2.png", "f": "https://images.pokemontcg.io/gym2/2_hires.png"}];
+const ORDER=["Treecko line", "Leafeon", "Rayquaza", "Charizard"];
+const KEY="pkmn-picker-v1";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let picks=[];
+try{ const r=JSON.parse(localStorage.getItem(KEY)||"[]"); if(Array.isArray(r)) picks=r; }catch(e){}
+const has=id=>picks.indexOf(id)>=0;
+const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(picks)); }catch(e){} };
+
+(function(){
+  const rs=[...new Set(CARDS.map(c=>c.r).filter(Boolean))].sort();
+  $("#fRar").innerHTML+=rs.map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join("");
+  const as=[...new Set(CARDS.map(c=>c.a).filter(Boolean))].sort();
+  $("#dlA").innerHTML=as.map(a=>'<option value="'+esc(a)+'">').join("");
+})();
+
+function visible(){
+  const q=$("#q").value.trim().toLowerCase();
+  const fa=$("#fArtist").value.trim().toLowerCase();
+  const fr=$("#fRar").value, onlyP=$("#only").checked;
+  return CARDS.filter(c=>{
+    if(onlyP && !has(c.i)) return false;
+    if(fr && c.r!==fr) return false;
+    if(fa && (c.a||"").toLowerCase().indexOf(fa)<0) return false;
+    if(q && !((c.n+" "+c.s+" "+c.a+" "+c.u).toLowerCase().indexOf(q)>=0)) return false;
+    return true;
+  });
+}
+function tally(){
+  $("#cN").textContent=picks.length;
+  $("#cP").textContent=Math.ceil(picks.length/9);
+  document.querySelectorAll("#nav button").forEach(b=>{
+    const g=b.dataset.g, n=CARDS.filter(c=>c.g===g && has(c.i)).length;
+    b.querySelector("b").textContent=n+"/"+CARDS.filter(c=>c.g===g).length;
+    b.classList.toggle("has",n>0);
+  });
+}
+function buildNav(){
+  $("#nav").innerHTML=ORDER.map(g=>
+    '<button data-g="'+esc(g)+'">'+esc(g)+' <b></b></button>').join("");
+  document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+    const el=document.getElementById("g-"+ORDER.indexOf(b.dataset.g));
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+}
+function cardHTML(c){
+  return '<div class="c'+(has(c.i)?" on":"")+'" data-i="'+esc(c.i)+'" title="'+
+    esc(c.n+" \u00b7 "+c.s+" #"+c.u+(c.r?" \u00b7 "+c.r:"")+(c.a?" \u00b7 "+c.a:""))+'">'+
+    (c.t?'<img loading="lazy" src="'+esc(c.t)+'" alt="'+esc(c.n)+'">':'')+
+    '<div class="tick">&check;</div>'+
+    '<div class="meta"><b>'+esc(c.n)+'</b><i>'+esc(c.a||"&mdash;")+'</i>'+
+    '<em>'+esc(c.s)+' #'+esc(c.u)+'</em></div></div>';
+}
+function render(){
+  const list=visible(), box=$("#board");
+  if(!list.length){ box.innerHTML='<div class="empty">Nothing matches those filters.</div>'; tally(); return; }
+  let html="";
+  ORDER.forEach((g,gi)=>{
+    const items=list.filter(c=>c.g===g);
+    if(!items.length) return;
+    const picked=CARDS.filter(c=>c.g===g&&has(c.i)).length;
+    html+='<div class="ghead" id="g-'+gi+'"><h2>'+esc(g)+'</h2>'+
+      '<span class="n"><b>'+picked+'</b> picked of '+items.length+'</span></div>'+
+      '<div class="grid">'+items.map(cardHTML).join("")+'</div>';
+  });
+  box.innerHTML=html;
+  $("#status").textContent=list.length+" cards shown of "+CARDS.length;
+  tally();
+}
+$("#board").addEventListener("click",e=>{
+  const el=e.target.closest(".c"); if(!el) return;
+  const id=el.dataset.i, k=picks.indexOf(id);
+  if(k>=0) picks.splice(k,1); else picks.push(id);
+  save(); el.classList.toggle("on",has(id));
+  const gh=el.closest(".grid").previousElementSibling;
+  if(gh){ const g=CARDS.find(c=>c.i===id).g;
+    gh.querySelector(".n b").textContent=CARDS.filter(c=>c.g===g&&has(c.i)).length; }
+  tally();
+  if($("#only").checked) setTimeout(render,160);
+});
+["q","fArtist"].forEach(id=>$("#"+id).addEventListener("input",render));
+$("#fRar").addEventListener("change",render);
+$("#only").addEventListener("change",render);
+$("#bClear").onclick=()=>{ if(picks.length&&confirm("Clear all "+picks.length+" picks?")){ picks=[]; save(); render(); } };
+
+function openModal(h){ $("#modal").innerHTML=h; $("#veil").classList.add("on"); }
+$("#veil").addEventListener("click",e=>{ if(e.target===$("#veil")) $("#veil").classList.remove("on"); });
+
+$("#bAlbum").onclick=()=>{
+  if(!picks.length) return alert("Pick some cards first.");
+  const chosen=picks.map(id=>CARDS.find(c=>c.i===id)).filter(Boolean);
+  let h='<div class="mh"><h2>Album preview &middot; '+chosen.length+' cards, '+
+        Math.ceil(chosen.length/9)+' pages</h2>'+
+        '<button class="btn" onclick="document.getElementById(\'veil\').classList.remove(\'on\')">Close</button></div><div class="mb">';
+  for(let p=0;p<Math.ceil(chosen.length/9);p++){
+    const slice=chosen.slice(p*9,p*9+9);
+    h+='<div class="page"><h3>Page '+(p+1)+'</h3><div class="p9">';
+    for(let s=0;s<9;s++){
+      const c=slice[s];
+      h+='<div>'+(c&&c.t?'<img loading="lazy" src="'+esc(c.t)+'">':'')+'</div>';
+    }
+    h+='</div></div>';
+  }
+  openModal(h+'</div>');
+};
+
+$("#bExport").onclick=()=>{
+  if(!picks.length) return alert("Pick some cards first.");
+  const chosen=picks.map(id=>CARDS.find(c=>c.i===id)).filter(Boolean);
+  const COLORS=["#4a7dff","#ff5f5f","#2ea043","#ffcb05","#b06cff","#12b5c9","#ff8a3d","#f062a8","#8b98a8"];
+  const uid=()=>Math.random().toString(36).slice(2,10);
+  const pages=[];
+  for(let p=0;p<Math.max(1,Math.ceil(chosen.length/9));p++){
+    const slice=chosen.slice(p*9,p*9+9), slots=[];
+    for(let s=0;s<9;s++){
+      const c=slice[s];
+      slots.push(c?{uid:uid(),src:"ptcg",id:c.i,name:c.n,localId:c.u,setName:c.s,setId:c.sid,
+        artist:c.a,rarity:c.r,image:null,thumb:c.t,full:c.f,price:null,status:"want",notes:""}:null);
+    }
+    pages.push({id:uid(),title:(slice[0]?slice[0].g:"Page "+(p+1)),color:COLORS[p%COLORS.length],slots:slots});
+  }
+  const binder={v:2,name:"My Favourites",cursor:0,view:"spread",pages:pages,tray:[],favs:[],artists:[]};
+  const blob=new Blob([JSON.stringify(binder,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="my-binder.json"; a.click();
+  URL.revokeObjectURL(a.href);
+  openModal('<div class="mh"><h2>Exported</h2><button class="btn" onclick="document.getElementById(\'veil\').classList.remove(\'on\')">Close</button></div>'+
+    '<div class="mb"><p style="color:var(--dim);font-size:13px;line-height:1.6">Saved <b>my-binder.json</b> with '+
+    chosen.length+' cards across '+pages.length+' pages, grouped by theme.<br><br>'+
+    'Open <b>index.html</b> (the binder planner), click <b>Import</b> and choose that file. '+
+    'Importing replaces whatever binder is currently open, so export a backup there first if you need one.</p></div>');
+};
+
+buildNav(); render();
+</script>
+</body>
+</html>
