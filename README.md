@@ -6,8 +6,8 @@ Fan project. Pokémon and its trademarks belong to Nintendo, Game Freak, Creatur
 
 ## What is in the repo
 
-- `index.html`: the binder planner, in Spanish, with two tabs: Binder and Komiya (a checklist of 261 cards illustrated by Tomokazu Komiya). No build step, no dependencies.
-- `komiya/index.html`: Komiya Hunt List, in English. 250 cards, one per artwork, with Japanese and Korean numbers where checked. Its marks are separate from the binder's.
+- `index.html`: the binder planner, in Spanish. No build step, no dependencies.
+- `komiya/index.html`: Komiya Hunt List, in English. 250 cards, one per artwork, with Japanese and Korean numbers where checked. The binder links to it and offers it the Komiya cards you have ticked.
 - `manifest.webmanifest`, `icon.png`, `sw.js`: let you install the page on a phone and open it offline.
 - `card-picker.html`: a small picker that shows a curated card list grouped by Pokémon and exports a binder file the planner can import. It ships with a 12-card example list. Replace the `CARDS` array to use your own.
 
