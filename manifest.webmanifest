@@ -1,0 +1,10 @@
+{
+  "name": "Pokémon binder",
+  "short_name": "Binder",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#dfe7e0",
+  "theme_color": "#0f2e25",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
